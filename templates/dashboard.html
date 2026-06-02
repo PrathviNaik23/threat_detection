@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Dashboard — CyberGuard AI</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --dark:#0d1117;--card:#161b22;--border:#30363d;
+      --accent:#58a6ff;--green:#3fb950;--red:#f85149;
+      --yellow:#d29922;--text:#c9d1d9;--muted:#8b949e;
+    }
+    body { background:var(--dark);color:var(--text);font-family:'Segoe UI',sans-serif;min-height:100vh; }
+    .navbar { background:var(--card)!important;border-bottom:1px solid var(--border); }
+    .navbar-brand { color:var(--accent)!important;font-weight:700; }
+    .nav-link { color:var(--muted)!important; }
+    .nav-link:hover,.nav-link.active { color:var(--accent)!important; }
+    .card { background:var(--card);border:1px solid var(--border);border-radius:12px; }
+    .card-header { background:rgba(255,255,255,.03);border-bottom:1px solid var(--border);font-weight:600; }
+
+    .stat-card { text-align:center;padding:24px 16px; }
+    .stat-num  { font-size:2.5rem;font-weight:800; }
+    .stat-lbl  { color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:1px; }
+
+    .log-row { padding:10px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:.84rem; }
+    .log-row:last-child { border-bottom:none; }
+
+    .threat-bar { display:flex;align-items:center;gap:10px;margin-bottom:10px; }
+    .threat-bar-label { width:110px;font-size:.82rem;color:var(--muted); }
+    .threat-bar-track { flex:1;background:#1c2128;border-radius:4px;height:10px;overflow:hidden; }
+    .threat-bar-fill  { height:100%;border-radius:4px;transition:width .5s; }
+
+    footer { border-top:1px solid var(--border);padding:16px 0;text-align:center;color:var(--muted);font-size:.83rem;margin-top:40px; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg sticky-top">
+  <div class="container">
+    <a class="navbar-brand" href="/"><i class="fas fa-shield-halved me-2"></i>CyberGuard AI</a>
+    <div class="ms-auto d-flex gap-3">
+      <a class="nav-link" href="/">Detect</a>
+      <a class="nav-link active" href="/dashboard">Dashboard</a>
+    </div>
+  </div>
+</nav>
+
+<!-- Page header -->
+<div style="background:var(--card);border-bottom:1px solid var(--border);padding:28px 0 20px">
+  <div class="container">
+    <h4 class="mb-1"><i class="fas fa-chart-bar me-2" style="color:var(--accent)"></i>Detection Dashboard</h4>
+    <p class="text-muted mb-0 small">Live session statistics and threat breakdown</p>
+  </div>
+</div>
+
+<div class="container py-4">
+
+  <!-- Stat cards row -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card stat-card">
+        <div class="stat-num" id="dTotal" style="color:var(--accent)">0</div>
+        <div class="stat-lbl">Total Packets</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card stat-card">
+        <div class="stat-num" id="dThreats" style="color:var(--red)">0</div>
+        <div class="stat-lbl">Threats Found</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card stat-card">
+        <div class="stat-num" id="dNormal" style="color:var(--green)">0</div>
+        <div class="stat-lbl">Normal Traffic</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card stat-card">
+        <div class="stat-num" id="dThreatRate" style="color:var(--yellow)">0%</div>
+        <div class="stat-lbl">Threat Rate</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+
+    <!-- Doughnut chart -->
+    <div class="col-md-5">
+      <div class="card h-100">
+        <div class="card-header"><i class="fas fa-chart-pie me-2"></i>Traffic Composition</div>
+        <div class="card-body d-flex align-items-center justify-content-center" style="min-height:260px">
+          <canvas id="pieChart" style="max-width:240px;max-height:240px"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Threat breakdown bars -->
+    <div class="col-md-7">
+      <div class="card h-100">
+        <div class="card-header"><i class="fas fa-bug me-2"></i>Threat Type Breakdown</div>
+        <div class="card-body" id="threatBars">
+          <p class="text-muted small text-center mt-4">No threats detected yet.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent log table -->
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><i class="fas fa-list me-2"></i>Recent Detection Log</span>
+          <button class="btn btn-outline-secondary btn-sm" onclick="location.reload()"><i class="fas fa-sync me-1"></i>Refresh</button>
+        </div>
+        <div style="max-height:380px;overflow-y:auto" id="logTable">
+          <div class="text-muted text-center py-5 small">No packets inspected yet. Go to the Detect page to get started.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer><i class="fas fa-shield-halved me-2" style="color:var(--accent)"></i>CyberGuard AI — Session Dashboard</footer>
+
+<script>
+const COLORS = {
+  dos_attack:'#f85149', port_scan:'#d29922', brute_force:'#e3b341',
+  sql_injection:'#ff7b72', xss_attack:'#ffa657', normal:'#3fb950'
+};
+const LABELS = {
+  dos_attack:'DoS Attack', port_scan:'Port Scan', brute_force:'Brute Force',
+  sql_injection:'SQL Injection', xss_attack:'XSS Attack', normal:'Normal'
+};
+
+let pie = null;
+
+function initPie(normal, threats) {
+  const ctx = document.getElementById("pieChart").getContext("2d");
+  if (pie) pie.destroy();
+  pie = new Chart(ctx, {
+    type: "doughnut",
+    data: {
+      labels: ["Normal", "Threats"],
+      datasets: [{ data: [normal, threats], backgroundColor: ["#3fb950","#f85149"], borderWidth: 0, hoverOffset: 6 }]
+    },
+    options: {
+      cutout: "70%",
+      plugins: { legend: { labels: { color: "#c9d1d9", font: { size: 12 } } } }
+    }
+  });
+}
+
+function renderBars(byType, total) {
+  const container = document.getElementById("threatBars");
+  const entries = Object.entries(byType).sort((a,b) => b[1]-a[1]);
+  if (!entries.length) {
+    container.innerHTML = '<p class="text-muted small text-center mt-4">No threats detected yet.</p>';
+    return;
+  }
+  const maxVal = Math.max(...entries.map(e=>e[1]));
+  container.innerHTML = entries.map(([type, count]) => {
+    const pct = total > 0 ? (count/total*100).toFixed(1) : 0;
+    const barW = maxVal > 0 ? (count/maxVal*100) : 0;
+    const color = COLORS[type] || "#58a6ff";
+    const label = LABELS[type] || type;
+    return `<div class="threat-bar">
+      <div class="threat-bar-label">${label}</div>
+      <div class="threat-bar-track"><div class="threat-bar-fill" style="width:${barW}%;background:${color}"></div></div>
+      <div style="min-width:60px;text-align:right;font-size:.82rem;color:${color}">${count} (${pct}%)</div>
+    </div>`;
+  }).join("");
+}
+
+function renderLog(log) {
+  const table = document.getElementById("logTable");
+  if (!log.length) { table.innerHTML = '<div class="text-muted text-center py-5 small">No packets inspected yet.</div>'; return; }
+  const badgeMap = {danger:"var(--red)", warning:"var(--yellow)", success:"var(--green)"};
+  table.innerHTML = log.map(r => `
+    <div class="log-row">
+      <div>
+        <span style="color:var(--muted);font-size:.75rem;margin-right:8px">#${r.id}</span>
+        <span style="font-size:.82rem;font-weight:600;color:${badgeMap[r.badge]||'#c9d1d9'}">${r.display}</span>
+        <span class="text-muted ms-2" style="font-size:.75rem">${r.protocol}</span>
+      </div>
+      <div class="d-flex gap-3 text-end">
+        <div>
+          <div style="font-size:.8rem;color:${badgeMap[r.badge]||'#c9d1d9'}">${r.confidence}</div>
+          <div class="text-muted" style="font-size:.72rem">confidence</div>
+        </div>
+        <div>
+          <div style="font-size:.8rem">${r.timestamp}</div>
+          <div class="text-muted" style="font-size:.72rem">time</div>
+        </div>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function loadDashboard() {
+  const res  = await fetch("/api/log");
+  const data = await res.json();
+  const s    = data.stats;
+  document.getElementById("dTotal").textContent      = s.total;
+  document.getElementById("dThreats").textContent    = s.threats;
+  document.getElementById("dNormal").textContent     = s.normal;
+  document.getElementById("dThreatRate").textContent = s.total > 0 ? (s.threats/s.total*100).toFixed(1)+"%" : "0%";
+  initPie(s.normal, s.threats);
+  renderBars(s.by_type || {}, s.total);
+  renderLog(data.log);
+}
+
+loadDashboard();
+setInterval(loadDashboard, 3000);
+</script>
+</body>
+</html>
